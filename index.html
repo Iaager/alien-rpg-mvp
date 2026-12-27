@@ -1,0 +1,1028 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ALIEN RPG // ТЕРМИНАЛ ВЫЖИВАНИЯ</title>
+<style>
+:root{--bg:#0a0d0b;--panel:#101511;--panel2:#0d120e;--line:#2b3a2e;--amber:#ffb000;--text:#cfd8cf;--dim:#7c8f7e;--ok:#7fd57f;--bad:#ff5555;--stress:#ffd75e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 Consolas,Menlo,"DejaVu Sans Mono",monospace}
+header{padding:10px 14px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.brand{color:var(--amber);font-weight:bold;letter-spacing:2px}
+.sub1{color:var(--dim);font-size:12px}
+main{display:grid;grid-template-columns:360px 1fr;gap:14px;padding:14px;max-width:1100px;margin:0 auto}
+@media(max-width:860px){main{grid-template-columns:1fr}}
+section{background:var(--panel);border:1px solid var(--line);padding:12px;border-radius:4px}
+h2{margin:0 0 10px;font-size:12px;letter-spacing:1px;color:var(--amber);border-bottom:1px dashed var(--line);padding-bottom:6px}
+.row{display:flex;align-items:center;gap:8px;margin:4px 0}
+.row .lbl{flex:1}
+.stepper{display:flex;align-items:center;gap:4px}
+.stepper button{width:26px;height:26px;background:var(--panel2);color:var(--amber);border:1px solid var(--line);cursor:pointer;font:inherit}
+.stepper button:hover{border-color:var(--amber)}
+.val{width:34px;text-align:center;color:#fff}
+select,input[type=text],input[type=number]{background:var(--panel2);color:var(--text);border:1px solid var(--line);font:inherit;padding:4px 6px}
+select:focus,input:focus{outline:1px solid var(--amber)}
+button.act{background:var(--panel2);color:var(--amber);border:1px solid var(--amber);padding:8px 12px;font:inherit;cursor:pointer;letter-spacing:1px}
+button.act:hover:not(:disabled){background:var(--amber);color:#000}
+button.act:disabled{opacity:.35;cursor:default}
+button.mini{padding:3px 8px;font-size:12px}
+.dice{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0;min-height:34px}
+.d{width:30px;height:30px;display:flex;align-items:center;justify-content:center;border:1px solid var(--line);background:var(--panel2);color:var(--dim);border-radius:3px}
+.d.b6,.d.s6{color:var(--ok);border-color:var(--ok)}
+.d.s{color:var(--stress);border-color:var(--stress)}
+.d.s1{color:var(--bad);border-color:var(--bad);animation:blink .7s infinite alternate}
+@keyframes blink{from{opacity:1}to{opacity:.35}}
+.res{font-size:16px;margin:6px 0;min-height:22px}
+.res .win{color:var(--ok);font-weight:bold}
+.res .fail{color:var(--bad);font-weight:bold}
+.panic-box{border:1px solid var(--bad);padding:8px;margin-top:8px;background:#1a0e0e}
+.panic-box .pname{color:var(--bad);font-weight:bold}
+ul.log{list-style:none;margin:0;padding:0;font-size:12px;max-height:220px;overflow-y:auto}
+ul.log li{border-bottom:1px dotted var(--line);padding:3px 0;color:var(--dim)}
+ul.log li b{color:var(--text)}
+ul.effects{list-style:none;margin:0;padding:0}
+ul.effects li{margin:4px 0}
+.help{font-size:12px;color:var(--dim)}
+.help b{color:var(--amber)}
+#toast{position:fixed;bottom:14px;right:14px;background:var(--amber);color:#000;padding:8px 14px;border-radius:3px;opacity:0;transition:opacity .3s;pointer-events:none}
+#toast.show{opacity:1}
+.tag{color:var(--dim);font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <div><span class="brand">ALIEN RPG</span> <span class="tag">// ТЕРМИНАЛ ВЫЖИВАНИЯ</span></div>
+  <div class="sub1" id="verline"></div>
+</header>
+<main>
+<section id="p-char">
+<h2>ПЕРСОНАЖ</h2>
+<div class="row"><span class="lbl">Имя</span><input type="text" id="f-name" style="flex:1.4"></div>
+<div class="row"><span class="lbl">Редакция правил</span>
+ <select id="f-edition" style="flex:1.4">
+   <option value="ee">Evolved Edition (2025)</option>
+   <option value="ru">Русская книга (2019)</option>
+ </select></div>
+<div class="row"><span class="lbl">Синтетик (андроид)</span><input type="checkbox" id="f-synth"></div>
+<div id="attrs"></div>
+<div class="row"><span class="lbl">Здоровье</span><span class="stepper"><button data-hp="-1">−</button><span class="val" id="hp-val"></span><button data-hp="1">+</button></span><span class="tag" id="hp-max"></span></div>
+<div class="row"><span class="lbl">Уровень стресса</span><span class="stepper"><button data-st="-1">−</button><span class="val" id="st-val"></span><button data-st="1">+</button></span><span class="tag" id="resolve-tag"></span></div>
+<h2 style="margin-top:14px">НАВЫКИ</h2>
+<div id="skills"></div>
+<div id="p-panic-active"></div>
+</section>
+
+<section id="p-roll">
+<h2>ПРОВЕРКА НАВЫКА</h2>
+<div class="row"><span class="lbl">Навык</span><select id="f-skill" style="flex:1.4"></select></div>
+<div class="row"><span class="lbl">Модификатор кубиков (снаряжение и др.)</span><input type="number" id="f-mod" value="0" style="width:70px"></div>
+<div class="tag" id="pool-info"></div>
+<div class="dice" id="dice"></div>
+<div class="res" id="roll-res"></div>
+<div class="row">
+ <button class="act" id="btn-roll">БРОСОК</button>
+ <button class="act" id="btn-push">ПЕРЕБРОС</button>
+ <button class="act" id="btn-panic">ПАНИКА</button>
+</div>
+<div id="panic-out"></div>
+<h2 style="margin-top:14px">ЖУРНАЛ</h2>
+<ul class="log" id="log"></ul>
+</section>
+
+<section id="p-combat">
+<h2>БОЙ</h2>
+<div class="row"><span class="lbl">Карта инициативы</span><span class="val" id="init-val">—</span><button class="act mini" id="btn-init">ТЯНУТЬ</button></div>
+<div class="row"><span class="lbl">Действия раунда</span><button class="act mini" id="btn-act-full">СТАНД.</button><span class="val" id="act-full">—</span><button class="act mini" id="btn-act-quick">БЫСТР.</button><span class="val" id="act-quick">0</span><button class="act mini" id="btn-newround">НОВЫЙ РАУНД</button></div>
+<div class="tag" id="combat-status"></div>
+<h2 style="margin-top:14px">АТАКИ</h2>
+<div class="row"><span class="lbl">Урон оружия ближнего боя (безоружный = 1)</span><input type="number" id="f-mdmg" value="1" min="0" style="width:64px"></div>
+<div class="row"><span class="lbl">Бонус оружия ближнего боя</span><input type="number" id="f-mbonus" value="0" style="width:64px"></div>
+<div class="row"><button class="act" id="btn-melee">АТАКА (БЛИЖНИЙ)</button><button class="act mini" id="btn-defend">БРОСОК ЗАЩИТЫ</button><span class="tag">защ.: <span id="def-val">—</span></span></div>
+<div class="row"><span class="lbl">Бонус оружия дальнего боя</span><input type="number" id="f-rbonus" value="0" style="width:64px"></div>
+<div class="row"><span class="lbl">Урон дальнего оружия</span><input type="number" id="f-rdmg" value="1" min="0" style="width:64px"></div>
+<div class="row"><span class="lbl">Ситуативный модификатор</span><input type="number" id="f-rmod" value="0" style="width:64px"></div>
+<div class="row"><label><input type="checkbox" id="f-aim"> Меткая стрельба +2 (быстрое действие)</label></div>
+<div class="row"><label><input type="checkbox" id="f-autoru"> Автоогонь +2, стресс +1 (только RU)</label></div>
+<div class="row"><button class="act" id="btn-ranged">АТАКА (ДАЛЬНИЙ)</button><button class="act mini" id="btn-burst" style="display:none">ЕЩЁ БРОСОК ОЧЕРЕДИ +1 СТРЕСС (EE)</button></div>
+<div class="row"><span class="lbl">Патроны / боезапас</span><span class="val" id="ammo-val"></span><button class="act mini" id="btn-ammo-minus">−</button><button class="act mini" id="btn-ammo-plus">+</button></div>
+<h2 style="margin-top:14px">УРОН И СОСТОЯНИЯ</h2>
+<div class="row"><span class="lbl">Урон</span><input type="number" id="f-dmg" value="1" min="0" style="width:64px"><span class="lbl" style="text-align:right">Класс защиты</span><input type="number" id="f-armor" value="0" min="0" style="width:64px"></div>
+<div class="row"><button class="act" id="btn-takedmg">ПОЛУЧИТЬ УРОН</button><button class="act mini" id="btn-stun">ОГЛУШАЮЩИЙ (EE)</button></div>
+<div class="row"><button class="act mini" id="btn-firstaid">ПЕРВАЯ ПОМОЩЬ</button><button class="act mini" id="btn-rest">ОТДЫХ +1 HP</button><button class="act mini" id="btn-crit">КРИТИЧЕСКАЯ ТРАВМА (d66)</button></div>
+<div class="row"><button class="act mini" id="btn-finisher">ДОБИТЬ (ЭМП, RU)</button><button class="act mini" id="btn-stun-retry">ПОВТОРНАЯ ПРОВЕРКА СТОЙКОСТИ (EE)</button></div>
+<div id="combat-out"></div>
+</section>
+
+<section id="p-career">
+<h2>ЗАНЯТИЕ</h2>
+<div class="row"><select id="sel-career" style="flex:1"><option value="">— не выбрано —</option></select></div>
+<div class="tag" id="career-info"></div>
+<div id="career-talents"></div>
+<div class="row"><span class="lbl">Общее достоинство</span><select id="sel-gen" style="flex:1"><option value="">— нет —</option></select></div>
+<div class="tag" id="gen-info"></div>
+<div class="tag" id="active-tal"></div>
+</section>
+
+<section id="p-net">
+<h2>СЕССИЯ</h2>
+<div class="row"><span class="lbl">Комната</span><input type="text" id="f-room" value="blackwater" style="flex:1.2;min-width:120px"></div>
+<div class="row"><span class="lbl">Сервер</span><input type="text" id="f-wsurl" value="ws://localhost:8080" style="flex:1.2;min-width:160px"></div>
+<div class="row"><button class="act mini" id="btn-ws-connect">ПОДКЛЮЧИТЬСЯ</button><button class="act mini" id="btn-ws-disconnect">ОТСОЕДИНИТЬСЯ</button><span class="tag" id="net-status">офлайн</span></div>
+<div class="row"><label><input type="checkbox" id="f-bc"> Локальная сессия (вкладки этого браузера)</label></div>
+<div class="row"><button class="act mini" id="btn-p2p-host">СТАТЬ ХОСТОМ (P2P)</button><button class="act mini" id="btn-p2p-join">ПРИСОЕДИНИТЬСЯ (P2P)</button></div>
+<div class="tag" id="p2p-status">P2P: без сервера — код комнаты и есть адрес; нужен интернет.</div>
+<div class="tag" id="net-roster">Участники: —</div>
+<div class="row"><input type="text" id="f-chat" placeholder="Сообщение в эфир" style="flex:1;min-width:120px"><button class="act mini" id="btn-chat">ПОСЛАТЬ</button></div>
+</section>
+
+<section id="p-help">
+<h2>СПРАВКА</h2>
+<div class="help" id="help"></div>
+</section>
+</main>
+<div style="max-width:1100px;margin:0 auto;padding:0 14px 20px;display:flex;gap:8px;flex-wrap:wrap">
+ <button class="act mini" id="btn-export">ЭКСПОРТ JSON</button>
+ <button class="act mini" id="btn-import">ИМПОРТ JSON</button>
+ <input type="file" id="file-import" accept=".json" style="display:none">
+ <button class="act mini" id="btn-reset">СБРОС ПЕРСОНАЖА</button>
+</div>
+<div id="toast"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<script id="engine">
+'use strict';
+const D6 = (rng) => 1 + Math.floor((rng || Math.random)() * 6);
+const ATTRS = {str:'ТЕЛ', agi:'ЛВК', wits:'СМК', emp:'ЭМП'};
+const SKILLS = [
+ {id:'heavy',   ru:'Тяжёлая техника',        attr:'str'},
+ {id:'stamina', ru:'Стойкость',              attr:'str'},
+ {id:'close',   ru:'Ближний бой',            attr:'str'},
+ {id:'mob',     ru:'Мобильность',            attr:'agi'},
+ {id:'ranged',  ru:'Дальний бой',            attr:'agi'},
+ {id:'pilot',   ru:'Пилотирование',          attr:'agi'},
+ {id:'obs',     ru:'Наблюдение',             attr:'wits'},
+ {id:'comtech', ru:'Компьютерные технологии',attr:'wits'},
+ {id:'survival',ru:'Выживание',              attr:'wits'},
+ {id:'command', ru:'Командование',           attr:'emp'},
+ {id:'manip',   ru:'Манипуляция',            attr:'emp'},
+ {id:'med',     ru:'Медицинская помощь',     attr:'emp'}
+];
+function rollPool(baseN, stressN, rng){
+  const b=[], s=[];
+  for(let i=0;i<baseN;i++) b.push(D6(rng));
+  for(let i=0;i<stressN;i++) s.push(D6(rng));
+  const successes = b.filter(v=>v===6).length + s.filter(v=>v===6).length;
+  const stressOnes = s.filter(v=>v===1).length;
+  return {base:b, stress:s, successes, stressOnes};
+}
+function canPush(r){ return !!r && r.stressOnes===0; }
+function pushPool(r, rng){
+  const base = r.base.map(v => v===6 ? v : D6(rng));
+  const stress = r.stress.map(v => v===6 ? v : D6(rng));
+  stress.push(D6(rng));
+  const successes = base.filter(v=>v===6).length + stress.filter(v=>v===6).length;
+  const stressOnes = stress.filter(v=>v===1).length;
+  return {base, stress, successes, stressOnes, pushed:true};
+}
+const PANIC_RU = [
+ {min:1,  max:6,  name:'Всё под контролем', desc:'Персонаж держит себя в руках. Пока что.', stress:0,  lasting:false},
+ {min:7,  max:7,  name:'Нервный тик',       desc:'Стресс персонажа и всех союзников на ближней дистанции +1.', stress:1,  lasting:false},
+ {min:8,  max:8,  name:'Нервная дрожь',     desc:'Все проверки Ловкости −2, пока паника не прекратится.', stress:0,  lasting:true},
+ {min:9,  max:9,  name:'Всё валится из рук',desc:'Персонаж роняет оружие или важный предмет (выбирает «Мать»). Стресс +1.', stress:1,  lasting:false},
+ {min:10, max:10, name:'Паралич',           desc:'Персонаж замирает и не может предпринять стандартное действие в следующем раунде. Стресс его и союзников рядом +1.', stress:1,  lasting:false},
+ {min:11, max:11, name:'В укрытие',         desc:'Следующее действие — уйти от опасности и найти укрытие. Стресс −1, союзники рядом +1.', stress:-1, lasting:false},
+ {min:12, max:12, name:'Вопль',             desc:'Персонаж орёт 1 раунд, теряя стандартное действие. Стресс −1; услышавшие союзники проходят проверку паники.', stress:-1, lasting:false},
+ {min:13, max:13, name:'Паническое бегство',desc:'Персонаж бежит в безопасное место и остаётся там, пока паника не пройдёт. Стресс −1; увидевшие — проверка паники.', stress:-1, lasting:true},
+ {min:14, max:14, name:'Бешенство',         desc:'Персонаж немедленно атакует ближайшего — друга или врага — пока цель не станет небоеспособной. Свидетели — проверка паники.', stress:0,  lasting:true},
+ {min:15, max:99, name:'Ступор',            desc:'Персонаж мешком валится на землю: не может двигаться или говорить.', stress:0,  lasting:true}
+];
+const PANIC_EE = [
+ {min:-99, max:0,  name:'Сохраняешь хладнокровие',      desc:'Нет эффекта.', stress:0,  lasting:false},
+ {min:1,  max:1,  name:'Страх (Spooked)',              desc:'Стресс +1.', stress:1,  lasting:false},
+ {min:2,  max:2,  name:'Шум (Noisy)',                  desc:'Враги рядом (по решению «Матери») автоматически замечают вас.', stress:0,  lasting:true},
+ {min:3,  max:3,  name:'Нервозность (Twitchy)',        desc:'Мгновенная проверка запасов: воздух, боеприпасы или энергия (по решению «Матери»).', stress:0,  lasting:false},
+ {min:4,  max:4,  name:'Потеря предмета (Lose Item)',  desc:'Вы теряете оружие или важный предмет (выбирает «Мать»).', stress:0,  lasting:true},
+ {min:5,  max:5,  name:'Паранойя (Paranoid)',          desc:'Вы не можете помогать и принимать помощь в проверках, пока паника не пройдёт.', stress:0,  lasting:true},
+ {min:6,  max:6,  name:'Колебание (Hesitant)',         desc:'В бою вы автоматически получаете карту инициативы №10, пока паника не пройдёт.', stress:0,  lasting:true},
+ {min:7,  max:7,  name:'Оцепенение (Freeze)',          desc:'Вы скованы страхом: теряете следующий ход и не можете действовать перебиванием.', stress:0,  lasting:false},
+ {min:8,  max:8,  name:'Поиск укрытия (Seek Cover)',   desc:'Мгновенно ищете укрытие в зоне (если оно есть). Стресс −1, но вы теряете следующий ход. В открытой зоне вместо этого — Крик.', stress:-1, lasting:false},
+ {min:9,  max:9,  name:'Крик (Scream)',                desc:'Вы кричите во весь голос: теряете следующий ход, стресс −1, все союзники в зоне проходят проверку паники.', stress:-1, lasting:false},
+ {min:10, max:10, name:'Бегство (Flee)',               desc:'Мгновенно убегаете в соседнюю зону. Стресс −1, все союзники в исходной зоне получают стресс +1. В последующие ходы вы обязаны продолжать убегать.', stress:-1, lasting:false},
+ {min:11, max:11, name:'Бешенство (Frenzy)',           desc:'Вы немедленно атакуете ближайшего — друга или врага. Союзники в зоне проходят проверку паники.', stress:0,  lasting:true},
+ {min:12, max:99, name:'Кататония (Catatonic)',        desc:'Вы обречены! Падаете на пол и не можете двигаться, пока паника не пройдёт.', stress:0,  lasting:true}
+];
+function findPanic(edition, total){
+  const t = edition==='ee' ? PANIC_EE : PANIC_RU;
+  return t.find(e => total >= e.min && total <= e.max) || t[t.length-1];
+}
+function panicRoll(edition, stress, resolve, rng){
+  const d = D6(rng);
+  const total = edition==='ee' ? d + stress - resolve : d + stress;
+  return {d, total, effect: findPanic(edition, total)};
+}
+function healthMax(edition, str, agi){ return edition==='ee' ? Math.ceil((str+agi)/2) : str; }
+function resolveScore(wits, emp){ return Math.ceil((wits+emp)/2); }
+function meleeDamage(base, successes, defSuccesses){
+  const s = successes - (defSuccesses||0);
+  return {hit: s>0, dmg: s>0 ? base + s - 1 : 0};
+}
+function rollArmorRU(rating, rng){
+  let saved=0;
+  for(let i=0;i<rating;i++){ if(D6(rng)===6) saved++; }
+  return saved;
+}
+function drawInitiative(rng){ return 1 + Math.floor((rng||Math.random)()*10); }
+function rollCrit(rng){
+  const a = 1 + Math.floor((rng||Math.random)()*6);
+  const b = 1 + Math.floor((rng||Math.random)()*6);
+  return a*10 + b;
+}
+if (typeof module!=='undefined' && module.exports){
+  module.exports = {D6, ATTRS, SKILLS, rollPool, canPush, pushPool, PANIC_RU, PANIC_EE, findPanic, panicRoll, healthMax, resolveScore, meleeDamage, rollArmorRU, drawInitiative, rollCrit};
+}
+</script>
+<script id="app">
+'use strict';
+const APP_VER = '1.3';
+const KEY = 'alienrpg:state';
+const $ = id => document.getElementById(id);
+// ==== ЗАНЯТИЯ И ДОСТОИНСТВА (сверено по книгам) ====
+// RU: рус. книга 2019, гл. 2 (стр. 38–55) и гл. 4 «Достоинства» (стр. 74–79).
+// EE: Evolved Edition 2025, гл. 2 (стр. 35–43) и гл. 3 Talents (стр. 52–55).
+const CAREERS = {
+ru: [
+ {name:'Колониальный маршал', attr:'wits', skills:['manip','ranged','obs'], talents:[
+  {n:'Полномочия', d:'можно пройти проверку Лидерства вместо Влияния, чтобы заставить подчиниться'},
+  {n:'Следователь', d:'проверка Наблюдательности за ход в помещении: за каждый успех — вопрос (что здесь произошло / что спрятано и где / что не так)'},
+  {n:'Усмиритель', d:'захват в ближнем бою: +2 к проверке, при успехе удерживает без урона'}]},
+ {name:'Колониальный морпех', attr:'str', skills:['close','stamina','ranged'], talents:[
+  {n:'Берсерк', d:'при проверке паники можно ввести себя в состояние берсерка'},
+  {n:'Весельчак', d:'в безопасном месте стресс снижается на 2 (себе и ближним), эффект не суммируется'},
+  {n:'На пределе возможностей', d:'рискованные проверки по Телосложению — дважды подряд (стресс +1 за каждую)'}]},
+ {name:'Командир', attr:'emp', skills:['manip','ranged','command'], talents:[
+  {n:'Авторитет', d:'рискованные проверки по Эмпатии — дважды (стресс +1 за каждую)'},
+  {n:'Доходчивые приказы', d:'командование в бою — быстрое действие (можно дважды за раунд)'},
+  {n:'Служебное положение', d:'приказы не-командирам той же организации: Лидерство против встречного Влияния (стресс +1 за попытку)'}]},
+ {name:'Медик', attr:'emp', skills:['med','obs','mob'], talents:[
+  {n:'Военно-полевой хирург', d:'+2 к Медпомощи при помощи умирающему'},
+  {n:'Всё будет хорошо', d:'раз за ход: стресс −1 другому на ближней дистанции (в относительной безопасности)'},
+  {n:'Сострадание', d:'рискованные проверки по Эмпатии — дважды (стресс +1 за каждую)'}]},
+ {name:'Пилот', attr:'agi', skills:['ranged','comtech','pilot'], talents:[
+  {n:'Как свои пять пальцев', d:'+2 к Пилотированию на конкретном транспорте (можно взять несколько раз)'},
+  {n:'Лихач', d:'рискованные проверки по Ловкости — дважды (стресс +1 за каждую)'},
+  {n:'Полный вперёд', d:'+2 к Пилотированию при ускорении/сбавлении хода корабля'}]},
+ {name:'Представитель компании', attr:'wits', skills:['manip','comtech','obs'], talents:[
+  {n:'Забота о себе', d:'при атаке/смертельной опасности: проверка Влияния без действия — прикрыться другим на ближней дистанции (стресс +1)'},
+  {n:'Хитрость', d:'рискованные проверки по Смекалке — дважды (стресс +1 за каждую)'},
+  {n:'Я здесь главный', d:'в проверках Влияния использовать Смекалку вместо Эмпатии'}]},
+ {name:'Работяга', attr:'str', skills:['close','stamina','heavy'], talents:[
+  {n:'Бывалый', d:'раз за акт/встречу: игнорировать все 1 на стресс-кубиках одной проверки'},
+  {n:'Здоровяк', d:'при уроне: проверка Телосложения (не действие, без пуша) — каждый успех гасит 1 урона'},
+  {n:'Сила духа', d:'рискованные проверки по Телосложению — дважды (стресс +1 за каждую)'}]},
+ {name:'Ребёнок', attr:'agi', skills:['survival','obs','mob'], talents:[
+  {n:'Невидимка', d:'при проверке критической травмы d66 — бросить дважды, выбрать любой результат'},
+  {n:'Уклонение', d:'уклоняться в ближнем бою Проворством вместо Ближнего боя (без контратаки)'},
+  {n:'Шустрый', d:'рискованные проверки по Ловкости — дважды (стресс +1 за каждую)'}]},
+ {name:'Учёный', attr:'wits', skills:['survival','comtech','obs'], talents:[
+  {n:'Исследование', d:'ход на изучение: проверка Наблюдательности, за каждый успех — вопрос; успех снижает стресс ближних на 1, провал повышает'},
+  {n:'Научный интерес', d:'рискованные проверки по Смекалке — дважды (стресс +1 за каждую)'},
+  {n:'Эврика', d:'раз за встречу: автоматический успех проверки Наблюдательности'}]}
+],
+ee: [
+ {name:'Colonial Marine', attr:'str', skills:['close','stamina','ranged'], cash:'d6×100', talents:[
+  {n:'Banter', d:'в безопасном месте стресс −2 (себе и ближним)'},
+  {n:'Overkill', d:'паника 9+: игнорировать результат и ввести берсерк — атаковать каждый ход, нельзя укрываться/уклоняться/защищаться; остальные в зоне — немедленная проверка паники'},
+  {n:'Precise Shooter', d:'проверка снабжения патронами: на 2 кубика меньше (мин. 1)'}]},
+ {name:'Colonial Marshal', attr:'wits', skills:['obs','ranged','command'], cash:'d6×200', talents:[
+  {n:'Authority', d:'Командование вместо Влияния (+2 к броску)'},
+  {n:'Investigator', d:'+2 к Наблюдательности при активном поиске спрятанного в зоне'},
+  {n:'Subdue', d:'+2 к захвату в ближнем бою'}]},
+ {name:'Company Agent', attr:'wits', skills:['comtech','obs','manip'], cash:'d6×1000', talents:[
+  {n:'Company Resources', d:'раз в акт/встречу: стресс +1 — появляется любой обычный предмет (его нужно вернуть компании)'},
+  {n:'Cunning', d:'Влияние со Смекалкой вместо Эмпатии'},
+  {n:'Personal Safety', d:'при атаке: проверка Влияния без действия — атака переходит на ближнего союзника (стресс +1)'}]},
+ {name:'Kid', attr:'agi', skills:['mob','survival','obs'], cash:'d6×10', talents:[
+  {n:'Hard to Catch', d:'+2 к Мобильности при уклонении'},
+  {n:'Lucky', d:'переброс броска смерти или критической травмы (1 раз), выбрать результат'},
+  {n:'Nimble', d:'пушить проверки по Ловкости дважды'}]},
+ {name:'Doctor', attr:'emp', skills:['mob','obs','med'], cash:'d6×200', talents:[
+  {n:'Field Medic', d:'+2 к Медпомощи при первой помощи'},
+  {n:'Nurse', d:'уход при восстановлении после критической травмы: день засчитывается дважды; за смену — пациентов по уровню Медпомощи'},
+  {n:'Surgeon', d:'+2 к Медпомощи при критической травме, требующей операции'}]},
+ {name:'Officer', attr:'emp', skills:['ranged','command','manip'], cash:'d6×300', talents:[
+  {n:'Field Commander', d:'приказы в бою — быстрое действие'},
+  {n:'Frontline Leader', d:'+2 к Командованию при сборе небоеспособного'},
+  {n:'Pull Rank', d:'приказы не-офицерам той же организации: Командование — цель подчиняется даже во вред себе (стресс +1)'}]},
+ {name:'Pilot', attr:'agi', skills:['pilot','ranged','comtech'], cash:'d6×200', talents:[
+  {n:'Full Throttle', d:'+2 к Пилотированию при ускорении/сбавлении хода'},
+  {n:'Like the Back of Your Hand', d:'+2 ко всем проверкам Пилотирования на конкретном корабле (можно несколько раз)'},
+  {n:'Reckless', d:'перед проверкой или пушем можешь заранее взять стресс +1'}]},
+ {name:'Roughneck', attr:'str', skills:['heavy','stamina','close'], cash:'d6×100', talents:[
+  {n:'Resilient', d:'при уроне: проверка Телосложения (атрибут, без пуша, не действие) — каждый успех гасит 1 урона'},
+  {n:'Steady Hands', d:'можно выбросить 1–2 стресс-кубика из пула; при проверках стресса/паники — полный уровень'},
+  {n:'True Grit', d:'пушить проверки по Телосложению дважды'}]},
+ {name:'Scientist', attr:'wits', skills:['obs','survival','comtech'], cash:'d6×300', talents:[
+  {n:'Analysis', d:'Наблюдательность на объект (≥1 ход): за каждый успех — вопрос; успех снижает стресс ближних на 1, провал повышает'},
+  {n:'Inquisitive', d:'пушить проверки по Смекалке дважды'},
+  {n:'Xenomorphology', d:'Наблюдательность (быстрое действие): раскрыть слабость чужого; провал — стресс +1; одна попытка на чужого'}]}
+]
+};
+const GEN_TAL = {
+ru: [
+ {n:'Аскет', d:'проверка запасов еды: на 2 кубика меньше (мин. 1)'},
+ {n:'Без жалости', d:'добивание без проверки Эмпатии; стресс не растёт при добивании и снижается на 1 при вводе врага в небоеспособность'},
+ {n:'Бугай', d:'носит вдвое больше предметов'},
+ {n:'Бунтарь', d:'+2 к встречной проверке Влияния против приказов'},
+ {n:'Быстрая перезарядка', d:'перезарядка — быстрое действие'},
+ {n:'Быстрая реакция', d:'две карты инициативы, выбрать любую'},
+ {n:'Быстрое выхватывание', d:'оружие готово к бою без действия'},
+ {n:'Быстрый выстрел', d:'стрельба из пистолета/винтовки как быстрое действие с модификатором −2'},
+ {n:'Второе дыхание', d:'при небоеспособности: проверка Выносливости — каждый успех +1 здоровье (1 раз в раунд, травмы не снимает)'},
+ {n:'Грозный вид', d:'запугивание: Телосложение вместо Эмпатии в проверке Влияния'},
+ {n:'Заначка', d:'дополнительный предмет, спрятанный при себе'},
+ {n:'Настороже', d:'+2 к Наблюдательности при обнаружении засад'},
+ {n:'Опытный бортмеханик', d:'+2 к Тяжёлой технике и Информатике при починке корабля'},
+ {n:'Опытный бортстрелок', d:'+2 к Дистанционному бою на посту бортстрелка'},
+ {n:'Опытный капитан', d:'две карты инициативы на посту капитана корабля'},
+ {n:'Привычка к невесомости', d:'+2 к Проворству в невесомости'},
+ {n:'Привычка к открытому космосу', d:'+2 к Тяжёлой технике и Информатике в открытом космосе'},
+ {n:'Привычное оружие', d:'+2 к атаке конкретным оружием (можно взять несколько раз)'},
+ {n:'Психолог', d:'раз за раунд: проверка Лидерства — снимает стресс ближнему по числу успехов'},
+ {n:'Пулемётчик', d:'автоогонь не повышает стресс'},
+ {n:'Ровное дыхание', d:'проверка запасов воздуха: на 2 кубика меньше (мин. 1)'},
+ {n:'Скрытность', d:'+2 к Проворству при прокрадывании'},
+ {n:'Стальные нервы', d:'−2 ко всем проверкам паники'},
+ {n:'Стоик', d:'проверки Выносливости со Смекалкой вместо Телосложения'},
+ {n:'Телохранитель', d:'проверка Проворства (без действия): закрыть ближнего собой перед атакой'},
+ {n:'Убийца', d:'при критической травме d66 человека можно поменять местами десятки и единицы'},
+ {n:'Увёртливость', d:'защита в ближнем бою с Ловкостью вместо Телосложения'}
+],
+ee: [
+ {n:'Bodyguard', d:'быстрое действие: подставиться и принять удар вместо того, кого атаковали в твоей зоне'},
+ {n:'Bonus Shares', d:'+2 к Влиянию при торге за оплату работы'},
+ {n:'Calm Breather', d:'проверка снабжения воздухом: на 2 кубика меньше (мин. 1)'},
+ {n:'Combat Veteran', d:'в бою можно оставить карту инициативы прошлого раунда вместо новой тяги'},
+ {n:'Counselor', d:'раз за смену: Влияние — снизить стресс союзника в зоне, каждый успех — ещё −1 (не себе)'},
+ {n:'EVA Specialist', d:'+2 к Тяжёлой технике и Мобильности при выходе в открытый космос'},
+ {n:'Fast Reflexes', d:'две карты инициативы, выбрать любую'},
+ {n:'Gunner', d:'+2 к Дистанционному бою при стрельбе из бортового/корабельного оружия'},
+ {n:'Hardened', d:'максимум здоровья +1 (до трёх раз)'},
+ {n:'Haymaker', d:'+2 к атаке ближнего боя, если пожертвовал быстрым действием раунда'},
+ {n:'Martial Arts', d:'безоружная атака/защита: Ловкость вместо Телосложения; безоружная атака как быстрое действие с −2'},
+ {n:'Last One Standing', d:'небоеспособного себя можно собрать проверкой Стойкости (одна попытка)'},
+ {n:'Machinegunner', d:'очереди не повышают стресс'},
+ {n:'Menacing', d:'запугивание: Телосложение + Влияние и +2 кубика'},
+ {n:'Navigator', d:'прокладка курса: Информатика, каждый успех −10% времени пути'},
+ {n:'Pack Mule', d:'носит вдвое больше предметов'},
+ {n:'Quick Shot', d:'реакция: выстрелить первым против стреляющего (+1 стресс, обе атаки одновременно)'},
+ {n:'Rapid Fire', d:'пистолет как быстрое действие с −2 кубиками'},
+ {n:'Second Wind', d:'кто собирает тебя (небоеспособного), получает +2 к Командованию'},
+ {n:'Seen It All', d:'Стойкость +1 (до трёх раз)'},
+ {n:'Sensor Operator', d:'+2 к Информатике при работе с датчиками корабля'},
+ {n:'Spaceship Commander', d:'пост капитана: +2 к Командованию в инициативе и приказах'},
+ {n:'Spaceship Mechanic', d:'+2 к Тяжёлой технике и Информатике при ремонте корабля'},
+ {n:'Stealthy', d:'−2 к чужой Наблюдательности при попытке тебя заметить в скрытности'},
+ {n:'Stoic', d:'Стойкость со Смекалкой вместо Телосложения'},
+ {n:'Survivor', d:'+2 ко всем броскам смерти'},
+ {n:'Tech Savvy', d:'проверка снабжения электроэнергией: на 2 кубика меньше (мин. 1)'},
+ {n:'Weapon Specialist', d:'+2 к атаке конкретным оружием (можно несколько раз, включая безоружную)'},
+ {n:'Zero-G Training', d:'нет штрафов к проверкам в невесомости'}
+]
+};
+function defaultState(){
+  return {ver:2, name:'', edition:'ee', synth:false,
+    attrs:{str:2,agi:2,wits:2,emp:2},
+    skills:{heavy:0,stamina:0,close:0,mob:0,ranged:0,pilot:0,obs:0,comtech:0,survival:0,command:0,manip:0,med:0},
+    stress:0, hp:null, panic:[], log:[],
+    combat:{init:null, fullUsed:false, quickCount:0, ammo:5, broken:false, stun:false},
+    career:{name:'', talent:'', gen:''}};
+}
+let S = defaultState();
+let R = {roll:null, pushed:false, defSuccesses:null, burstActive:false, burstCount:0};
+let toastTimer = null;
+function toast(msg){
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(()=>t.classList.remove('show'), 2500);
+}
+function skillById(id){ return SKILLS.find(s=>s.id===id); }
+function hpMaxVal(){ return healthMax(S.edition, S.attrs.str, S.attrs.agi); }
+function resolveVal(){ return resolveScore(S.attrs.wits, S.attrs.emp); }
+function saveState(){
+  try{ localStorage.setItem(KEY, JSON.stringify(S)); }
+  catch(e){ toast('Ошибка сохранения'); }
+}
+function loadState(){
+  try{
+    const raw = localStorage.getItem(KEY);
+    if(!raw) return;
+    const p = JSON.parse(raw);
+    if(!p || (p.ver!==1 && p.ver!==2) || !p.attrs || !p.skills) throw new Error('bad');
+    S = Object.assign(defaultState(), p);
+    if(!S.combat) S.combat = defaultState().combat;
+    if(!S.career) S.career = defaultState().career;
+    S.career = Object.assign({name:'', talent:'', gen:''}, S.career);
+    toast('Сейв восстановлен');
+  }catch(e){ toast('Сейв повреждён — сброшен к дефолту'); }
+}
+const NET = {ws:null, bc:null, room:'', name:'???'};
+function netStatus(s){ $('net-status').textContent = s; }
+function localName(){ return S.name || '???'; }
+function sendNet(obj){
+  if(P2P.isHost){
+    if(obj.t === 'log'){
+      const rec = {entry:obj.entry, who:obj.who || localName()};
+      P2P.log.push(rec);
+      if(P2P.log.length > 50) P2P.log.splice(0, P2P.log.length - 50);
+      p2pBroadcast({t:'log', entry:obj.entry, who:rec.who});
+      return;
+    }
+    p2pUpdateSelf(obj);
+    p2pBroadcastRoster();
+    return;
+  }
+  if(NET.p2pConn){ p2pSend(obj); return; }
+  if(NET.ws && NET.ws.readyState===1) NET.ws.send(JSON.stringify(obj));
+  if(NET.bc) NET.bc.postMessage(obj);
+}
+function netSync(){
+  sendNet({t:'sync', name:localName(), edition:S.edition, hp:S.hp, stress:S.stress,
+    broken:!!S.combat.broken, stun:!!S.combat.stun, panic:S.panic.length});
+}
+let netSyncTimer = null;
+function netSyncSoon(){
+  if(netSyncTimer) return;
+  netSyncTimer = setTimeout(()=>{ netSyncTimer=null; netSync(); }, 250);
+}
+function remoteLog(entry, who){
+  if(!entry || !entry.text) return;
+  S.log.unshift({t: entry.t || '--:--', text: (who? who+': ' : '') + entry.text, s: (typeof entry.s==='number'?entry.s:null), extra: entry.extra||null});
+  if(S.log.length>50) S.log.length = 50;
+  renderLog();
+}
+function renderRoster(roster){
+  if(!Array.isArray(roster) || !roster.length){ $('net-roster').textContent = 'Участники: —'; return; }
+  $('net-roster').textContent = 'Участники: ' + roster.map(m => {
+    let s = m.name + ' [' + (m.hp===null?'—':m.hp) + ' hp, стр. ' + m.stress;
+    if(m.broken) s += ', НЕБОЕСПОСОБЕН';
+    if(m.stun) s += ', ОГЛУШЕН';
+    return s + ']';
+  }).join(' · ');
+}
+function handleNet(m){
+  if(!m || typeof m !== 'object') return;
+  if(m.t === 'roster'){ renderRoster(m.roster); }
+  else if(m.t === 'log'){ if(m.who && m.who !== NET.name) remoteLog(m.entry, m.who); }
+  else if(m.t === 'join'){ netSync(); }
+}
+// ==== P2P-сессия (PeerJS/WebRTC, без сервера) ====
+const P2P = {peer:null, cons:new Map(), meta:new Map(), log:[], isHost:false};
+function p2pRoom(){
+  return (($('f-room').value.trim() || 'default').toLowerCase().replace(/[^a-z0-9_-]/g,'')) || 'default';
+}
+function p2pStatus(s){ $('p2p-status').textContent = 'P2P: ' + s; }
+function netResetModes(){
+  if(NET.ws){ try{ NET.ws.close(); }catch(e){} NET.ws = null; }
+  if(NET.bc){ try{ NET.bc.close(); }catch(e){} NET.bc = null; }
+  const cb = $('f-bc'); if(cb) cb.checked = false;
+  if(P2P.peer){ try{ P2P.peer.destroy(); }catch(e){} P2P.peer = null; }
+  if(NET.p2pConn){ NET.p2pConn = null; }
+  P2P.cons = new Map(); P2P.meta = new Map(); P2P.log = []; P2P.isHost = false;
+}
+function p2pSend(obj){ if(NET.p2pConn && NET.p2pConn.open) NET.p2pConn.send(obj); }
+function p2pBroadcast(obj){ for(const c of P2P.cons.values()) if(c.open) c.send(obj); }
+function p2pBroadcastRoster(){
+  const roster = [...P2P.meta.values()];
+  renderRoster(roster);
+  p2pBroadcast({t:'roster', roster});
+}
+function p2pHandle(conn, m){
+  if(!m || typeof m.t !== 'string') return;
+  if(m.t === 'join'){
+    P2P.meta.set(conn.peer, {name:String(m.name||'???').slice(0,40), edition:String(m.edition||'?').slice(0,8), hp:(typeof m.hp==='number'?m.hp:null), stress:(typeof m.stress==='number'?m.stress:0), broken:!!m.broken, stun:!!m.stun, panic:(typeof m.panic==='number'?m.panic:0)});
+    for(const rec of P2P.log.slice(-20)) if(conn.open) conn.send({t:'log', entry:rec.entry, who:rec.who});
+    p2pBroadcastRoster();
+  } else if(m.t === 'sync'){
+    const meta = P2P.meta.get(conn.peer);
+    if(!meta) return;
+    meta.name = String(m.name || meta.name).slice(0,40);
+    meta.hp = (typeof m.hp==='number'?m.hp:meta.hp);
+    meta.stress = (typeof m.stress==='number'?m.stress:meta.stress);
+    meta.broken = !!m.broken; meta.stun = !!m.stun;
+    meta.panic = (typeof m.panic==='number'?m.panic:meta.panic);
+    p2pBroadcastRoster();
+  } else if(m.t === 'log'){
+    const entry = (m.entry && typeof m.entry === 'object') ? m.entry : null;
+    if(!entry) return;
+    const rec = {entry, who: m.who || '???'};
+    P2P.log.push(rec);
+    if(P2P.log.length > 50) P2P.log.splice(0, P2P.log.length - 50);
+    for(const [pid,c] of P2P.cons) if(pid !== conn.peer && c.open) c.send({t:'log', entry:rec.entry, who:rec.who});
+  }
+}
+function p2pUpdateSelf(obj){
+  if(!P2P.peer) return;
+  const meta = P2P.meta.get(P2P.peer.id);
+  if(!meta || obj.t !== 'sync') return;
+  meta.hp = (typeof obj.hp==='number'?obj.hp:meta.hp);
+  meta.stress = (typeof obj.stress==='number'?obj.stress:meta.stress);
+  meta.broken = !!obj.broken; meta.stun = !!obj.stun;
+  meta.panic = (typeof obj.panic==='number'?obj.panic:meta.panic);
+}
+function p2pHost(){
+  if(!window.Peer){ p2pStatus('библиотека P2P не загрузилась (нужен интернет)'); return; }
+  netResetModes();
+  const room = p2pRoom();
+  P2P.isHost = true;
+  p2pStatus('создание комнаты…');
+  let peer;
+  try{ peer = new Peer('alienrpg-h-' + room); }
+  catch(e){ p2pStatus('ошибка: ' + ((e && e.type) || 'неизвестно')); return; }
+  P2P.peer = peer;
+  peer.on('open', () => {
+    P2P.meta.set(peer.id, {name:localName(), edition:S.edition, hp:S.hp, stress:S.stress, broken:!!S.combat.broken, stun:!!S.combat.stun, panic:S.panic.length});
+    p2pStatus('хост, код: ' + room + ' (ждём игроков)');
+    p2pBroadcastRoster();
+    netSync();
+  });
+  peer.on('connection', conn => {
+    P2P.cons.set(conn.peer, conn);
+    conn.on('data', m => p2pHandle(conn, m));
+    conn.on('close', () => { P2P.cons.delete(conn.peer); P2P.meta.delete(conn.peer); p2pBroadcastRoster(); });
+    conn.on('error', () => {});
+  });
+  peer.on('error', e => {
+    if(e && e.type === 'unavailable-id') p2pStatus('комната уже занята другим хостом');
+    else p2pStatus('ошибка: ' + ((e && e.type) || 'неизвестно'));
+  });
+}
+function p2pJoin(){
+  if(!window.Peer){ p2pStatus('библиотека P2P не загрузилась (нужен интернет)'); return; }
+  netResetModes();
+  const room = p2pRoom();
+  p2pStatus('подключение по коду…');
+  let peer;
+  try{ peer = new Peer(); }
+  catch(e){ p2pStatus('ошибка: ' + ((e && e.type) || 'неизвестно')); return; }
+  P2P.peer = peer;
+  peer.on('open', () => {
+    const conn = peer.connect('alienrpg-h-' + room);
+    NET.p2pConn = conn;
+    conn.on('open', () => {
+      netStatus('подключено (P2P): ' + room);
+      conn.send({t:'join', name:localName(), edition:S.edition, hp:S.hp, stress:S.stress, broken:!!S.combat.broken, stun:!!S.combat.stun, panic:S.panic.length});
+      netSync();
+    });
+    conn.on('data', m => handleNet(m));
+    conn.on('close', () => { netStatus('офлайн (P2P): хост недоступен'); NET.p2pConn = null; });
+  });
+  peer.on('error', e => p2pStatus('ошибка: ' + ((e && e.type) || 'неизвестно')));
+}
+function wsConnect(){
+  netResetModes();
+  NET.room = $('f-room').value.trim() || 'default';
+  let url = $('f-wsurl').value.trim().replace(/\/+$/,'') || 'ws://localhost:8080';
+  netStatus('подключение…');
+  try{ NET.ws = new WebSocket(url + '/' + encodeURIComponent(NET.room)); }
+  catch(e){ netStatus('ошибка адреса'); return; }
+  NET.ws.onopen = () => { NET.wsFail = false; netStatus('подключено: ' + NET.room); sendNet({t:'join', name:localName(), edition:S.edition, hp:S.hp, stress:S.stress, broken:!!S.combat.broken, stun:!!S.combat.stun, panic:S.panic.length}); netSync(); };
+  NET.ws.onmessage = ev => { try{ handleNet(JSON.parse(ev.data)); }catch(e){} };
+  NET.ws.onclose = () => { netStatus(NET.wsFail ? 'нет отклика от ' + url + ' — сервер запущен?' : 'офлайн'); NET.ws = null; };
+  NET.ws.onerror = () => { NET.wsFail = true; netStatus('ошибка: ' + url + ' — нет отклика, сервер запущен?'); };
+}
+function wsDisconnect(){
+  netResetModes();
+  netStatus('офлайн');
+  p2pStatus('P2P: отключено');
+}
+function bcSet(on){
+  if(on){
+    NET.room = $('f-room').value.trim() || 'default';
+    try{
+      NET.bc = new BroadcastChannel('alienrpg:' + NET.room);
+    }catch(e){ netStatus('BroadcastChannel недоступен'); return; }
+    NET.bc.onmessage = ev => handleNet(ev.data);
+    netStatus('локальная сессия: ' + NET.room);
+    sendNet({t:'join', name:localName(), edition:S.edition, hp:S.hp, stress:S.stress, broken:!!S.combat.broken, stun:!!S.combat.stun, panic:S.panic.length});
+  } else {
+    if(NET.bc){ NET.bc.close(); NET.bc = null; }
+    if(!NET.ws) netStatus('офлайн');
+  }
+}
+function addLog(text, roll, extra){
+  const d = new Date();
+  const t = String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+  S.log.unshift({t, text, s: roll?roll.successes:null, extra: extra||null});
+  if(S.log.length>50) S.log.length = 50;
+  if(NET.ws || NET.bc) sendNet({t:'log', entry:{t, text, s:S.log[0].s, extra:S.log[0].extra}, who:NET.name});
+}
+function isKeySkill(id){
+  const c = CAREERS[S.edition].find(x=>x.name===S.career.name);
+  return !!(c && c.skills.includes(id));
+}
+function renderCareer(){
+  const list = CAREERS[S.edition];
+  const sel = $('sel-career');
+  if(sel.options.length !== list.length+1){
+    sel.innerHTML = '<option value="">— не выбрано —</option>' + list.map(c=>'<option value="'+c.name+'">'+c.name+'</option>').join('');
+  }
+  const c = list.find(x=>x.name===S.career.name) || null;
+  sel.value = c ? c.name : '';
+  if(!c){
+    $('career-info').textContent = '';
+    $('career-talents').innerHTML = '<div class="tag">Выбери занятие — карьерные достоинства появятся здесь.</div>';
+  } else {
+    if(!c.talents.some(t=>t.n===S.career.talent)) S.career.talent = '';
+    $('career-info').textContent = 'Ключевая характеристика: ' + ATTRS[c.attr] + ' · Ключевые навыки: ' + c.skills.map(id=>SKILLS.find(s=>s.id===id).ru).join(', ') + (c.cash ? ' · Старт: '+c.cash : '');
+    $('career-talents').innerHTML = '<div class="tag">Карьерные достоинства (выбери одно):</div>' + c.talents.map(t =>
+      '<div class="row"><label><input type="radio" name="ctal" data-tal="'+t.n+'"'+(S.career.talent===t.n?' checked':'')+'> <b>'+t.n+'</b> — '+t.d+'</label></div>').join('');
+  }
+  const gen = GEN_TAL[S.edition];
+  const gsel = $('sel-gen');
+  if(gsel.options.length !== gen.length+1){
+    gsel.innerHTML = '<option value="">— нет —</option>' + gen.map(t=>'<option value="'+t.n+'">'+t.n+'</option>').join('');
+  }
+  if(S.career.gen && !gen.some(t=>t.n===S.career.gen)) S.career.gen = '';
+  gsel.value = S.career.gen || '';
+  const gt = gen.find(t=>t.n===S.career.gen);
+  $('gen-info').textContent = gt ? gt.n+' — '+gt.d : '';
+  $('active-tal').textContent = (c && S.career.talent ? 'Достоинство: '+S.career.talent : '') + (gt ? ' · Общее: '+gt.n : '');
+}
+function renderPoolInfo(){
+  const sk = skillById($('f-skill').value) || SKILLS[0];
+  const mod = parseInt($('f-mod').value,10)||0;
+  const base = S.attrs[sk.attr] + S.skills[sk.id] + mod;
+  const stress = S.synth ? 0 : S.stress;
+  $('pool-info').textContent = 'Пул: ' + base + ' базовых (' + ATTRS[sk.attr] + '+' + sk.ru + (mod? ' + мод ' + mod : '') + ') + ' + stress + ' стресс-кубиков' + (S.synth?' · синтетик: стресса нет':'');
+}
+function renderDice(){
+  if(!R.roll){ $('dice').innerHTML=''; $('roll-res').innerHTML=''; $('btn-push').disabled = true; return; }
+  $('dice').innerHTML = R.roll.base.map(v=>'<span class="d '+(v===6?'b6':'')+'">'+v+'</span>').join('')
+    + R.roll.stress.map(v=>'<span class="d s '+(v===1?'s1':(v===6?'s6':''))+'">'+v+'</span>').join('');
+  const n = R.roll.successes;
+  $('roll-res').innerHTML = n>0 ? '<span class="win">УСПЕХ: '+n+'</span>' : '<span class="fail">ПРОВАЛ</span>';
+  $('btn-push').disabled = R.pushed || !canPush(R.roll);
+}
+function renderPanicActive(){
+  const box = $('p-panic-active');
+  if(!S.panic.length){ box.innerHTML=''; return; }
+  box.innerHTML = '<h2 style="margin-top:14px">АКТИВНЫЕ ЭФФЕКТЫ ПАНИКИ</h2><ul class="effects">'
+    + S.panic.map((n,i)=>'<li>'+n+' <button class="act mini" data-clr="'+i+'">СНЯТЬ</button></li>').join('') + '</ul>';
+}
+function renderLog(){
+  $('log').innerHTML = S.log.map(l=>{
+    const r = l.s===null ? '' : ' — ' + (l.s>0 ? '<b>успех '+l.s+'</b>' : 'провал');
+    return '<li><b>'+l.t+'</b> '+l.text+r+(l.extra?'<br>'+l.extra:'')+'</li>';
+  }).join('');
+}
+function renderHelp(){
+  if(S.edition==='ee'){
+    $('help').innerHTML = '<b>Evolved Edition (2025)</b>. Проверка: АТРИБУТ + НАВЫК базовых кубиков + УРОВЕНЬ СТРЕССА стресс-кубиков; 6 = успех. 1 на стресс-кубике → проверка паники.<br><b>Переброс (пуш)</b>: стресс +1, перебрасываются все кубики без 6, добавляется ещё один стресс-кубик. Нельзя, если уже выпала 1 на стресс-кубике.<br><b>Паника</b>: d6 + стресс − Стойкость (Стойкость = (СМК+ЭМП)/2, округление вверх). ≤0 — спокойно; повтор того же эффекта даёт стресс +1.<br><b>Здоровье</b>: (ТЕЛ+ЛВК)/2 вверх.<br><b>Бой</b>: за раунд 1 стандартное + 1 быстрое действие или 2 быстрых; инициатива — карта 1–10, тянется каждый раунд. Попадание: урон оружия + 1 за каждый успех сверх первого. Частичное укрытие цели −2, полное −3 (и пробивать укрытие). Меткая стрельба +2 (быстрое действие). Броня: урон минус уровень брони. Очередь: после попадания без пуша — ещё бросок (+1 стресс за каждый, макс 3), после каждого броска — проверка снабжения патронами (d6, 1 → ступень вниз). Оглушение: проверка Стойкости с −уроном.<br><b>Небоеспособность</b>: здоровье 0 → критическая травма d66 (№64–66 — мгновенная смерть); урон ≥ двойного макс. здоровья — мгновенная смерть. <b>Синтетик</b>: не пушит, не получает стресс, не паникует.<br><b>P2P-сессия</b>: без сервера — один игрок жмёт «СТАТЬ ХОСТОМ (P2P)», остальные «ПРИСОЕДИНИТЬСЯ (P2P)» с тем же кодом комнаты; связь напрямую через WebRTC (публичный сигналинг PeerJS, нужен интернет). Хост раздаёт состав участников, эфир и историю журнала. Если P2P не пробился через сеть — используй вариант с сервером.<br><b>Сессия</b>: комната по WebSocket — запусти alien-rpg-server.js (node) и подключись к ws://адрес:8080/<комната>; либо отметь локальную сессию для синхронизации вкладок одного браузера. Участники видят здоровье, стресс и статусы друг друга; журнал общий, на сервере хранится 50 записей.<br><b>Занятие и достоинства</b>: выбери занятие — ★ отмечает его ключевые навыки; выбери одно карьерное достоинство и при желании общее. Списки и краткие тезисы сверены по книгам; полные правила — в соответствующей книге.';
+  } else {
+    $('help').innerHTML = '<b>Русская книга (2019)</b>. Проверка: АТРИБУТ + НАВЫК базовых кубиков + УРОВЕНЬ СТРЕССА стресс-кубиков; 6 = успех. 1 на стресс-кубике → проверка паники.<br><b>Риск (пуш)</b>: стресс +1, перебрасываются все кубики без 6, добавляется ещё один стресс-кубик. Нельзя, если уже выпала 1 на стресс-кубике.<br><b>Паника</b>: d6 + стресс, таблица 1–15; результат 10+ — потеря контроля (паническое действие вместо задуманного). При повторной проверке от 7: больший результат заменяет предыдущий, меньший — эффект следующей ступени.<br><b>Здоровье</b>: равно Телосложению. Снятие стресса: ход (5–10 мин) в безопасности — −1.<br><b>Бой</b>: за раунд 1 стандартное + 1 быстрое действие или 2 быстрых; карта инициативы 1–10 тянется один раз на всё сражение (можно обменяться картами между раундами). Попадание: урон оружия + 1 за каждый доп. успех; трюки за доп. успехи: +1 урон, обмен инициативой, обезоруживание, сбить с ног, захват. Защита в ближнем бою — быстрое действие, каждый успех нейтрализует один успех атакующего. Автоогонь: +2 к проверке, стресс +1. Огонь на подавление за доп. успех: персонажи игроков проходят проверку паники. Броня и укрытие: бросаешь кубики по классу защиты, каждый 6 снижает урон на 1 (свободное действие).<br><b>Небоеспособность</b>: здоровье 0 → критическая травма d66 (№63–66 — мгновенная смерть). Первая помощь: проверка Медпомощи, здоровье + по числу успехов. <b>Синтетик</b>: не пушит, не получает стресс, не паникует.<br><b>P2P-сессия</b>: без сервера — один игрок жмёт «СТАТЬ ХОСТОМ (P2P)», остальные «ПРИСОЕДИНИТЬСЯ (P2P)» с тем же кодом комнаты; связь напрямую через WebRTC (публичный сигналинг PeerJS, нужен интернет). Хост раздаёт состав участников, эфир и историю журнала. Если P2P не пробился через сеть — используй вариант с сервером.<br><b>Сессия</b>: комната по WebSocket — запусти alien-rpg-server.js (node) и подключись к ws://адрес:8080/<комната>; либо отметь локальную сессию для синхронизации вкладок одного браузера. Участники видят здоровье, стресс и статусы друг друга; журнал общий, на сервере хранится 50 записей.<br><b>Занятие и достоинства</b>: выбери занятие — ★ отмечает его ключевые навыки; выбери одно карьерное достоинство и при желании общее. Списки и краткие тезисы сверены по книгам; полные правила — в соответствующей книге.';
+  }
+}
+function render(){
+  $('verline').textContent = 'MVP-1 v'+APP_VER+' · ЛИСТ ПЕРСОНАЖА · БРОСКИ · СТРЕСС · ПАНИКА';
+  $('f-name').value = S.name;
+  $('f-edition').value = S.edition;
+  $('f-synth').checked = S.synth;
+  if(S.synth) S.stress = 0;
+  $('f-autoru').disabled = (S.edition==='ee');
+  if(S.edition==='ee') $('f-autoru').checked = false;
+  $('attrs').innerHTML = Object.keys(ATTRS).map(a=>
+    '<div class="row"><span class="lbl">'+ATTRS[a]+'</span><span class="stepper"><button data-attr="'+a+'" data-d="-1">−</button><span class="val">'+S.attrs[a]+'</span><button data-attr="'+a+'" data-d="1">+</button></span></div>').join('');
+  $('skills').innerHTML = SKILLS.map(sk=>
+    '<div class="row"><span class="lbl">'+(isKeySkill(sk.id)?'★ ':'')+sk.ru+' <span class="tag">('+ATTRS[sk.attr]+')</span></span><span class="stepper"><button data-skill="'+sk.id+'" data-d="-1">−</button><span class="val">'+S.skills[sk.id]+'</span><button data-skill="'+sk.id+'" data-d="1">+</button></span></div>').join('');
+  const hm = hpMaxVal();
+  if(S.hp===null || S.hp>hm) S.hp = hm;
+  $('hp-val').textContent = S.hp;
+  $('hp-max').textContent = '/ '+hm;
+  $('st-val').textContent = S.stress;
+  $('resolve-tag').textContent = S.edition==='ee' ? 'Стойкость: '+resolveVal() : '';
+  const sel = $('f-skill');
+  sel.innerHTML = SKILLS.map(sk=>'<option value="'+sk.id+'"'+(sel.value===sk.id?' selected':'')+'>'+sk.ru+' ('+ATTRS[sk.attr]+')</option>').join('');
+  if(!sel.value) sel.value = 'close';
+  renderPoolInfo(); renderDice(); renderPanicActive(); renderLog(); renderHelp(); renderCareer();
+  $('init-val').textContent = S.combat.init===null ? '—' : '№ '+S.combat.init;
+  $('act-full').textContent = S.combat.fullUsed ? '✓' : '—';
+  $('act-quick').textContent = S.combat.quickCount;
+  $('ammo-val').textContent = S.combat.ammo;
+  let st = [];
+  if(S.combat.broken) st.push('НЕБОЕСПОСОБЕН (критическая травма)');
+  if(S.combat.stun) st.push('ОГЛУШЕН (EE)');
+  $('combat-status').textContent = st.length ? '⚠ '+st.join(' · ') : 'Состояние: в бою';
+  $('btn-burst').style.display = (S.edition==='ee' && R.burstActive && R.burstCount<3) ? '' : 'none';
+  netSyncSoon();
+  saveState();
+}
+function doRoll(){
+  const sk = skillById($('f-skill').value) || SKILLS[0];
+  const mod = parseInt($('f-mod').value,10)||0;
+  const base = Math.max(1, S.attrs[sk.attr] + S.skills[sk.id] + mod);
+  const stress = S.synth ? 0 : S.stress;
+  R.roll = rollPool(base, stress, Math.random);
+  R.pushed = false;
+  addLog('Бросок: '+sk.ru, R.roll);
+  if(R.roll.stressOnes>0) runPanic('1 на стресс-кубике — проверка паники');
+  render();
+}
+function doPush(){
+  if(!R.roll){ toast('Сначала бросок'); return; }
+  if(S.synth){ toast('Синтетик не пушит броски'); return; }
+  if(R.pushed){ toast('Перебрасывать можно только один раз'); return; }
+  if(!canPush(R.roll)){ toast('На стресс-кубике выпала 1 — пушить нельзя, паника'); return; }
+  S.stress = Math.min(10, S.stress+1);
+  R.roll = pushPool(R.roll, Math.random);
+  R.pushed = true;
+  addLog('Переброс (стресс +1)', R.roll);
+  if(R.roll.stressOnes>0) runPanic('1 на стресс-кубике при перебросе — проверка паники');
+  render();
+}
+function runPanic(reason){
+  if(S.synth){ toast('Синтетик не проходит проверки паники'); return; }
+  const pr = panicRoll(S.edition, S.stress, resolveVal(), Math.random);
+  const e = pr.effect;
+  let note = reason + ' → d6 ' + pr.d + ' + стресс ' + S.stress
+    + (S.edition==='ee' ? ' − Стойкость ' + resolveVal() : '') + ' = ' + pr.total;
+  if(S.edition!=='ee' && pr.total>=10) note += ' · ПОТЕРЯ КОНТРОЛЯ';
+  let dup = false;
+  if(S.edition==='ee' && e.lasting && S.panic.indexOf(e.name) !== -1) dup = true;
+  if(dup) note += ' · эффект уже активен → стресс +1';
+  const delta = dup ? 1 : (e.stress||0);
+  if(delta) S.stress = Math.max(0, Math.min(10, S.stress + delta));
+  if(e.lasting && !dup && e.name!=='Сохраняешь хладнокровие') S.panic.push(e.name);
+  addLog('ПАНИКА', null, note + ' · ' + e.name + ': ' + e.desc);
+  $('panic-out').innerHTML = '<div class="panic-box"><div class="pname">ПАНИКА: '+e.name+' ('+pr.total+')</div>'+e.desc+'</div>';
+  R.roll = null; R.pushed = false;
+}
+function combatOut(html){ $('combat-out').innerHTML = html; }
+function useQuick(){
+  if(S.combat.quickCount >= 2){ toast('Действий в этом раунде больше нет'); return false; }
+  S.combat.quickCount++;
+  if(S.combat.quickCount>=2) S.combat.fullUsed = true;
+  return true;
+}
+function useFull(){
+  if(S.combat.fullUsed){ toast('Стандартное действие уже потрачено'); return false; }
+  S.combat.fullUsed = true;
+  return true;
+}
+function doInit(){
+  S.combat.init = drawInitiative(Math.random);
+  addLog('Карта инициативы', null, '№ '+S.combat.init + (S.edition==='ee' ? ' (EE: каждый раунд)' : ' (RU: один раз на бой)'));
+  render();
+}
+function doNewRound(){
+  S.combat.fullUsed = false; S.combat.quickCount = 0;
+  toast(S.edition==='ee' ? 'Новый раунд: тяните карту инициативы заново (EE)' : 'Новый раунд: инициатива сохраняется до конца боя (RU)');
+  render();
+}
+function doMelee(){
+  if(!useFull()) return;
+  const mod = parseInt($('f-mbonus').value,10)||0;
+  const base = Math.max(1, S.attrs.str + S.skills.close + mod);
+  const r = rollPool(base, S.synth?0:S.stress, Math.random);
+  const d = parseInt($('f-mdmg').value,10)||0;
+  const res = meleeDamage(d, r.successes, R.defSuccesses||0);
+  R.defSuccesses = null; $('def-val').textContent = '—';
+  addLog('Атака (Ближний бой)', r);
+  if(res.hit) combatOut('<div class="panic-box" style="border-color:var(--line)"><div class="pname">ПОПАДАНИЕ: урон '+res.dmg+'</div>Трюки за доп. успехи (RU): +1 урон, обмен инициативой, обезоруживание, сбить с ног, захват.</div>');
+  else combatOut('<div class="tag">ПРОМАХ</div>');
+  if(r.stressOnes>0) runPanic('1 на стресс-кубике — проверка паники');
+  render();
+}
+function doDefend(){
+  const base = Math.max(1, S.attrs.str + S.skills.close);
+  const r = rollPool(base, S.synth?0:S.stress, Math.random);
+  R.defSuccesses = r.successes;
+  $('def-val').textContent = r.successes;
+  addLog('Защита (Ближний бой, быстрое действие)', r);
+  useQuick();
+  render();
+}
+function attackRanged(label, extraStress){
+  const bonus = parseInt($('f-rbonus').value,10)||0;
+  let mod = parseInt($('f-rmod').value,10)||0;
+  if($('f-aim').checked && extraStress===0){ mod += 2; }
+  if(S.edition!=='ee' && $('f-autoru').checked && extraStress===0){ mod += 2; }
+  if(extraStress){ S.stress = Math.min(10, S.stress+extraStress); }
+  const base = Math.max(1, S.attrs.agi + S.skills.ranged + bonus + mod);
+  const r = rollPool(base, S.synth?0:S.stress, Math.random);
+  addLog(label, r);
+  let ammoMsg = '';
+  const d = parseInt($('f-rdmg').value,10)||0;
+  if(r.successes>0){
+    const dmg = d + Math.max(0, r.successes-1);
+    combatOut('<div class="panic-box" style="border-color:var(--line)"><div class="pname">ПОПАДАНИЕ: урон '+dmg+'</div></div>');
+    if(S.edition==='ee'){
+      if($('f-autoru').checked && R.burstCount<3){ R.burstActive = true; }
+    } else if($('f-autoru').checked){
+      combatOut($('combat-out').innerHTML + '<div class="tag">Автоогонь (RU): доп. успехи можно перенести на второстепенные цели; первый доп. успех наносит ей полный урон.</div>');
+    }
+  } else {
+    combatOut('<div class="tag">ПРОМАХ</div>');
+    R.burstActive = false;
+  }
+  if(S.edition==='ee'){
+    const roll = D6();
+    if(roll===1){ S.combat.ammo = Math.max(0, S.combat.ammo-1); ammoMsg = 'Проверка снабжения: d6='+roll+' → патроны ступень ниже ('+S.combat.ammo+'/5)'; }
+    else ammoMsg = 'Проверка снабжения: d6='+roll+' → патронов хватает';
+  } else if(r.stressOnes>0){
+    ammoMsg = '1 на стресс-кубике: МАГАЗИН ПУСТ (перезарядка — стандартное действие)';
+  }
+  if(ammoMsg) combatOut($('combat-out').innerHTML + '<div class="tag">'+ammoMsg+'</div>');
+  if(r.stressOnes>0) runPanic('1 на стресс-кубике — проверка паники');
+  render();
+}
+function doRanged(){
+  if(!useFull()) return;
+  R.burstCount = 1; R.burstActive = false;
+  attackRanged('Атака (Дальний бой)', 0);
+}
+function doBurst(){
+  if(!R.burstActive || R.burstCount>=3) return;
+  R.burstCount++;
+  attackRanged('Очередь: бросок '+R.burstCount, 1);
+}
+function doTakeDamage(stunMode){
+  const dmg = parseInt($('f-dmg').value,10)||0;
+  const armor = parseInt($('f-armor').value,10)||0;
+  if(stunMode){
+    if(S.edition!=='ee'){ toast('Оглушение — правило Evolved Edition'); return; }
+    const base = Math.max(0, S.attrs.str + S.skills.stamina - dmg);
+    const r = rollPool(base, S.synth?0:S.stress, Math.random);
+    addLog('Проверка Стойкости (оглушение, мод −'+dmg+')', r);
+    if(r.successes>0) combatOut('<div class="tag">Стойкость пройдена — оглушения нет.</div>');
+    else { S.combat.stun = true; combatOut('<div class="panic-box"><div class="pname">ОГЛУШЕН</div>Пропускаешь следующий ход (и быстрые действия до него). На следующем ходу — повторная проверка Стойкости без модификатора; пуши разрешены.</div>'); }
+    if(r.stressOnes>0) runPanic('1 на стресс-кубике — проверка паники');
+    render(); return;
+  }
+  let eff, saved = 0;
+  if(S.edition==='ru'){
+    saved = rollArmorRU(armor, Math.random);
+    eff = Math.max(0, dmg - saved);
+  } else {
+    eff = Math.max(0, dmg - armor);
+  }
+  S.hp = Math.max(0, S.hp - eff);
+  let note = 'Урон '+dmg + (S.edition==='ru' ? ' − броня/укрытие ('+saved+' на кубиках защиты)' : ' − уровень защиты '+armor) + ' = ' + eff;
+  if(S.edition==='ee' && eff >= 2*hpMaxVal()){
+    note = 'МГНОВЕННАЯ СМЕРТЬ: урон одиночного удара ≥ двойного максимального здоровья.';
+    addLog('СМЕРТЬ', null, note); render(); return;
+  }
+  addLog('Получен урон', null, note);
+  if(S.hp===0){
+    const again = S.combat.broken;
+    S.combat.broken = true;
+    addLog('НЕБОЕСПОСОБЕН'+(again?' — новая критическая травма':''), null, 'немедленно: бросок критической травмы d66 (в книге); дальнейшие попадания дают новые травмы');
+    combatOut('<div class="panic-box"><div class="pname">НЕБОЕСПОСОБЕН</div>Немедленно брось критическую травму (кнопка ниже). Ты не боееспособен: максимум — ползать и бормотать.</div>');
+  }
+  render();
+}
+function doStunRetry(){
+  if(S.edition!=='ee'){ toast('Оглушение — правило Evolved Edition'); return; }
+  if(!S.combat.stun){ toast('Оглушения сейчас нет'); return; }
+  const r = rollPool(Math.max(1, S.attrs.str + S.skills.stamina), S.synth?0:S.stress, Math.random);
+  addLog('Повторная проверка Стойкости (оглушение)', r);
+  if(r.successes>0){ S.combat.stun = false; combatOut('<div class="tag">Стойкость пройдена — оглушение снято.</div>'); }
+  else combatOut('<div class="panic-box"><div class="pname">Всё ещё оглушен</div>Оглушение длится до следующей успешной проверки Стойкости.</div>');
+  render();
+}
+function doCrit(){
+  const n = rollCrit();
+  const lethal = S.edition==='ee' ? n>=64 : n>=63;
+  const msg = 'Критическая травма d66 = <b>'+n+'</b> — сверяй с таблицей критических травм в книге.' + (lethal ? '<br><span style="color:var(--bad);font-weight:bold">МГНОВЕННАЯ СМЕРТЬ</span>' : '');
+  combatOut('<div class="panic-box"><div class="pname">КРИТИЧЕСКАЯ ТРАВМА: '+n+'</div>'+msg+'</div>');
+  addLog('Критическая травма', null, 'd66 = '+n+(lethal?' — МГНОВЕННАЯ СМЕРТЬ':''));
+  render();
+}
+function doFirstAid(){
+  const r = rollPool(S.attrs.emp + S.skills.med, S.synth?0:S.stress, Math.random);
+  addLog('Первая помощь (Медицинская помощь)', r);
+  if(r.successes>0){
+    S.combat.broken = false;
+    S.hp = Math.min(hpMaxVal(), S.hp + r.successes);
+    combatOut('<div class="tag">Первая помощь успешна: вернулся в бой, здоровье +'+r.successes+'.</div>');
+  } else combatOut('<div class="tag">Первая помощь провалена.</div>');
+  if(r.stressOnes>0) runPanic('1 на стресс-кубике — проверка паники');
+  render();
+}
+function doRest(){
+  S.hp = Math.min(hpMaxVal(), S.hp+1);
+  addLog('Отдых', null, 'здоровье +1');
+  render();
+}
+function doFinisher(){
+  if(S.edition!=='ru'){ toast('Добивание — правило русской книги (1-я редакция)'); return; }
+  const r = rollPool(S.attrs.emp, 0, Math.random);
+  const killed = r.successes===0;
+  S.stress = Math.min(10, S.stress+1);
+  addLog('Добивание (Эмпатия, без стресс-кубиков)', r);
+  combatOut(killed ? '<div class="panic-box"><div class="pname">ПРОВАЛ — жертва убита.</div>Стресс +1 (кроме достоинства «Без жалости»).</div>' : '<div class="tag">УСПЕХ — жертва выжила. Стресс всё равно +1.</div>');
+  render();
+}
+function exportJSON(){
+  const blob = new Blob([JSON.stringify(S,null,2)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'alien-rpg-character.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 1000);
+}
+function importJSON(file){
+  const rd = new FileReader();
+  rd.onload = () => {
+    try{
+      const p = JSON.parse(rd.result);
+      if(!p || (p.ver!==1 && p.ver!==2) || !p.attrs || !p.skills) throw new Error('bad');
+      S = Object.assign(defaultState(), p);
+      if(!S.combat) S.combat = defaultState().combat;
+      if(!S.career) S.career = defaultState().career;
+      S.career = Object.assign({name:'', talent:'', gen:''}, S.career);
+      R = {roll:null, pushed:false};
+      render(); toast('Персонаж импортирован');
+    }catch(e){ toast('Невалидный JSON — импорт отменён'); }
+  };
+  rd.readAsText(file);
+}
+document.addEventListener('click', e=>{
+  const t = e.target;
+  if(t.dataset.attr){
+    const a = t.dataset.attr, d = +t.dataset.d;
+    S.attrs[a] = Math.max(1, Math.min(5, S.attrs[a]+d)); render();
+  } else if(t.dataset.skill){
+    const k = t.dataset.skill, d = +t.dataset.d;
+    S.skills[k] = Math.max(0, Math.min(5, S.skills[k]+d)); render();
+  } else if('hp' in t.dataset){
+    S.hp = Math.max(0, Math.min(hpMaxVal(), S.hp + +t.dataset.hp)); render();
+  } else if('st' in t.dataset){
+    S.stress = Math.max(0, Math.min(10, S.stress + +t.dataset.st)); render();
+  } else if('clr' in t.dataset){
+    S.panic.splice(+t.dataset.clr, 1); render();
+  }
+});
+document.addEventListener('change', e=>{
+  const t = e.target;
+  if(t.id==='f-name') S.name = t.value;
+  else if(t.id==='f-edition') S.edition = t.value;
+  else if(t.id==='f-synth'){ S.synth = t.checked; if(S.synth) S.stress = 0; }
+  else if(t.id==='file-import' && t.files.length) importJSON(t.files[0]);
+  if(t.id!=='file-import') render();
+});
+document.addEventListener('input', e=>{
+  if(e.target.id==='f-mod') renderPoolInfo();
+});
+document.addEventListener('DOMContentLoaded', ()=>{
+  $('btn-roll').addEventListener('click', doRoll);
+  $('btn-push').addEventListener('click', doPush);
+  $('btn-panic').addEventListener('click', ()=>{ runPanic('Ручная проверка паники'); render(); });
+  $('btn-export').addEventListener('click', exportJSON);
+  $('btn-import').addEventListener('click', ()=>$('file-import').click());
+  $('btn-reset').addEventListener('click', ()=>{
+    if(!confirm('Сбросить персонажа? Текущий сейв будет перезаписан.')) return;
+    S = defaultState(); R = {roll:null, pushed:false, defSuccesses:null, burstActive:false, burstCount:0};
+    render(); toast('Персонаж сброшен');
+  });
+  $('btn-init').addEventListener('click', doInit);
+  $('btn-newround').addEventListener('click', doNewRound);
+  $('btn-act-full').addEventListener('click', ()=>{ S.combat.fullUsed = !S.combat.fullUsed; render(); });
+  $('btn-act-quick').addEventListener('click', ()=>{ S.combat.quickCount = (S.combat.quickCount+1)%3; if(S.combat.quickCount>=2) S.combat.fullUsed=true; render(); });
+  $('btn-melee').addEventListener('click', doMelee);
+  $('btn-defend').addEventListener('click', doDefend);
+  $('btn-ranged').addEventListener('click', doRanged);
+  $('btn-burst').addEventListener('click', doBurst);
+  $('btn-ammo-minus').addEventListener('click', ()=>{ S.combat.ammo = Math.max(0, S.combat.ammo-1); render(); });
+  $('btn-ammo-plus').addEventListener('click', ()=>{ S.combat.ammo = Math.min(99, S.combat.ammo+1); render(); });
+  $('btn-takedmg').addEventListener('click', ()=>doTakeDamage(false));
+  $('btn-stun').addEventListener('click', ()=>doTakeDamage(true));
+  $('btn-stun-retry').addEventListener('click', doStunRetry);
+  $('btn-firstaid').addEventListener('click', doFirstAid);
+  $('btn-rest').addEventListener('click', doRest);
+  $('btn-crit').addEventListener('click', doCrit);
+  $('btn-finisher').addEventListener('click', doFinisher);
+  $('btn-p2p-host').addEventListener('click', p2pHost);
+  $('btn-p2p-join').addEventListener('click', p2pJoin);
+  $('sel-career').addEventListener('change', ev => { S.career.name = ev.target.value; S.career.talent = ''; render(); });
+  $('sel-gen').addEventListener('change', ev => { S.career.gen = ev.target.value; render(); });
+  $('career-talents').addEventListener('click', ev => {
+    const inp = ev.target.closest && ev.target.closest('input[data-tal]');
+    if(!inp) return;
+    S.career.talent = inp.dataset.tal;
+    render();
+  });
+  $('btn-ws-connect').addEventListener('click', ()=>{ if(NET.bc) bcSet(false); $('f-bc').checked = false; wsConnect(); });
+  $('btn-ws-disconnect').addEventListener('click', ()=>{ wsDisconnect(); if(NET.bc){ bcSet(false); } $('f-bc').checked = false; renderRoster([]); });
+  $('f-bc').addEventListener('change', ev => bcSet(ev.target.checked));
+  $('btn-chat').addEventListener('click', ()=>{
+    const txt = $('f-chat').value.trim();
+    if(!txt) return;
+    $('f-chat').value = '';
+    addLog('ЭФИР: ' + localName(), null, txt);
+    render();
+  });
+  loadState();
+  render();
+});
+</script>
+</body>
+</html>

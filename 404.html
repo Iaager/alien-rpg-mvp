@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ALIEN RPG - ОБЪЕКТ НЕ НАЙДЕН</title>
+<style>
+  body{background:#0c0e0b;color:#d8c8a0;font-family:"Courier New",monospace;margin:0;padding:40px 20px;text-align:center}
+  .box{max-width:560px;margin:0 auto;border:1px solid #d8c8a0;padding:28px}
+  h1{font-size:20px;letter-spacing:2px;color:#e8b23a;margin:0 0 16px}
+  p{line-height:1.6;margin:8px 0}
+  a{color:#e8b23a}
+  .dim{color:#8a8a7a;font-size:13px}
+</style>
+</head>
+<body>
+<div class="box">
+<h1>ОБЪЕКТ НЕ НАЙДЕН</h1>
+<p>Терминал не находит запрошенный путь. Возможно, ты опечатался в адресе.</p>
+<p><a id="go" href="#">ВЕРНУТЬСЯ К ЛИСТУ ПЕРСОНАЖА</a></p>
+<p class="dim">Автоматический переход через 3 секунды...</p>
+</div>
+<script>
+(function(){
+  var parts = location.pathname.split('/');
+  var base = parts[1] ? '/' + parts[1] + '/' : '/';
+  document.getElementById('go').href = base;
+  setTimeout(function(){ location.replace(base); }, 3000);
+})();
+</script>
+</body>
+</html>
